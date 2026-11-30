@@ -53,7 +53,7 @@ createInertiaApp({
                     user: User;
                 };
             }>();
-            return page.props.auth.user.week_start ?? 'monday';
+            return page.props.auth.user?.week_start ?? 'monday';
         };
         window.getTimezoneSetting = function () {
             const page = usePage<{
@@ -61,7 +61,10 @@ createInertiaApp({
                     user: User;
                 };
             }>();
-            return page.props.auth.user.timezone;
+            // Public pages (e.g. shared links) have no user: use the viewer's browser timezone
+            return (
+                page.props.auth.user?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+            );
         };
 
         app.use(plugin).use(pinia).use(ZiggyVue).use(VueQueryPlugin, { queryClient }).mount(el);

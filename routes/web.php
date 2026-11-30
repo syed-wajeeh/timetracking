@@ -31,6 +31,10 @@ Route::get('/shared-report', function () {
     return Inertia::render('SharedReport');
 })->name('shared-report');
 
+Route::get('/shared-hours', function () {
+    return Inertia::render('SharedProjectHours');
+})->name('shared-project-hours');
+
 Route::middleware([
     'auth:web',
     'auth.session',

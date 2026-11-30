@@ -3,7 +3,7 @@ import UpgradeLockedBadge from '@/packages/ui/src/UpgradeLockedBadge.vue';
 import { canUseBillableRates } from '@/utils/billing';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import { FolderIcon, PlusIcon } from '@heroicons/vue/20/solid';
+import { FolderIcon, PlusIcon, ShareIcon } from '@heroicons/vue/20/solid';
 import SecondaryButton from '@/packages/ui/src/Buttons/SecondaryButton.vue';
 import { computed, ref } from 'vue';
 import { useProjectsQuery } from '@/utils/useProjectsQuery';
@@ -23,7 +23,13 @@ import Card from '@/Components/Common/Card.vue';
 import ProjectMemberTable from '@/Components/Common/ProjectMember/ProjectMemberTable.vue';
 import ProjectMemberCreateModal from '@/Components/Common/ProjectMember/ProjectMemberCreateModal.vue';
 import { useProjectMembersQuery } from '@/utils/useProjectMembersQuery';
-import { canCreateProjects, canCreateTasks, canViewProjectMembers } from '@/utils/permissions';
+import {
+    canCreateProjects,
+    canCreateTasks,
+    canUpdateProjects,
+    canViewProjectMembers,
+} from '@/utils/permissions';
+import ProjectShareLinksModal from '@/Components/Common/Project/ProjectShareLinksModal.vue';
 import { TabBar, TabBarItem } from '@/packages/ui/src';
 import { useTasksQuery } from '@/utils/useTasksQuery';
 import ProjectEditModal from '@/Components/Common/Project/ProjectEditModal.vue';
@@ -51,6 +57,7 @@ const { projectMembers } = canViewProjectMembers()
     : { projectMembers: computed(() => []) };
 
 const showEditProjectModal = ref(false);
+const showShareLinksModal = ref(false);
 
 const billableRateFormatted = computed(() => {
     if (project.value?.billable_rate) {
@@ -139,7 +146,18 @@ const billableRatesLocked = computed(() => !canUseBillableRates());
                     <Badge>{{ project?.is_public ? 'Public' : 'Private' }}</Badge>
                 </div>
             </nav>
-            <div>
+            <div class="flex items-center gap-2">
+                <SecondaryButton
+                    v-if="canUpdateProjects() && project"
+                    :icon="ShareIcon"
+                    data-testid="share_project_hours"
+                    @click="showShareLinksModal = true">
+                    Share hours
+                </SecondaryButton>
+                <ProjectShareLinksModal
+                    v-if="project && canUpdateProjects()"
+                    v-model:show="showShareLinksModal"
+                    :project="project" />
                 <SecondaryButton
                     v-if="canCreateProjects()"
                     :icon="PencilSquareIcon"

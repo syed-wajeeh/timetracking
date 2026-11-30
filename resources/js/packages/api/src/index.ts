@@ -106,6 +106,14 @@ export type ReportIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getReport
 export type CreateReportBody = ZodiosBodyByAlias<SolidTimeApi, 'createReport'>;
 export type UpdateReportBody = ZodiosBodyByAlias<SolidTimeApi, 'updateReport'>;
 export type CreateReportBodyProperties = CreateReportBody['properties'];
+
+export type ProjectShareLinksResponse = ZodiosResponseByAlias<SolidTimeApi, 'getProjectShareLinks'>;
+export type ProjectShareLink = ProjectShareLinksResponse['data'][0];
+export type CreateProjectShareLinkBody = ZodiosBodyByAlias<SolidTimeApi, 'createProjectShareLink'>;
+export type PublicProjectHours = ZodiosResponseByAlias<
+    SolidTimeApi,
+    'getPublicProjectHours'
+>['data'];
 export type Report = ReportIndexResponse['data'][0];
 
 export type GoalIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getGoals'>;

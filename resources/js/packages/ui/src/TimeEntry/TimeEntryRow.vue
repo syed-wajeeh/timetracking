@@ -153,13 +153,17 @@ async function handleDeleteTimeEntry() {
                         <div
                             :class="[
                                 'hidden @lg:flex items-center min-w-0',
-                                isReport ? 'flex-1 mr-2' : '',
+                                isReport ? 'flex-1 mr-2 gap-x-2' : '',
                             ]">
                             <Checkbox :checked="selected" @update:checked="onSelectChange" />
                             <div v-if="indent === true" class="w-10 h-7"></div>
                             <TimeEntryDescriptionInput
                                 v-if="!isBreak"
-                                :class="['min-w-0 mr-4 shrink', isReport ? 'flex-1' : '']"
+                                :class="[
+                                    'min-w-0 mr-4 shrink',
+                                    isReport ? 'flex-1 min-w-[6rem] !mr-2' : '',
+                                ]"
+                                :multiline="isReport"
                                 :title="timeEntry.description || undefined"
                                 :model-value="timeEntry.description"
                                 @changed="updateTimeEntryDescription"></TimeEntryDescriptionInput>
@@ -173,38 +177,60 @@ async function handleDeleteTimeEntry() {
                                 v-if="showPlacementHint"
                                 :fix-date="breakFixDate"
                                 :fix-in-calendar="fixInCalendar" />
-                            <TimeTrackerProjectTaskDropdown
-                                v-if="!isBreak"
+                            <!--
+                                In reports, project and member are columns that shrink (with an ellipsis)
+                                instead of overlapping. On narrower containers they stack in one column
+                                (member under project) so both stay readable; from @4xl up they become
+                                separate columns. The project wrapper is needed because the dropdown's
+                                own root element doesn't take the width.
+                            -->
+                            <div
                                 :class="
                                     isReport
-                                        ? 'min-w-0 w-40 @4xl:w-56 @6xl:w-72 shrink-0'
-                                        : 'min-w-0 shrink'
-                                "
-                                :create-project
-                                :create-client
-                                :can-create-project
-                                :clients
-                                :projects="projects"
-                                :tasks="tasks"
-                                :project="timeEntry.project_id"
-                                :currency="currency"
-                                :organization-billable-rate="organizationBillableRate"
-                                :enable-estimated-time
-                                :task="timeEntry.task_id"
-                                @changed="updateProjectAndTask"></TimeTrackerProjectTaskDropdown>
+                                        ? 'min-w-[8rem] basis-48 shrink flex flex-col items-stretch @6xl:contents'
+                                        : 'contents'
+                                ">
+                                <div
+                                    v-if="!isBreak"
+                                    :class="
+                                        isReport
+                                            ? 'min-w-0 overflow-hidden @6xl:min-w-[6rem] @6xl:basis-44 @7xl:basis-56 @6xl:shrink'
+                                            : 'contents'
+                                    ">
+                                    <TimeTrackerProjectTaskDropdown
+                                        :class="isReport ? 'min-w-0 w-full' : 'min-w-0 shrink'"
+                                        :create-project
+                                        :create-client
+                                        :can-create-project
+                                        :clients
+                                        :projects="projects"
+                                        :tasks="tasks"
+                                        :project="timeEntry.project_id"
+                                        :currency="currency"
+                                        :organization-billable-rate="organizationBillableRate"
+                                        :enable-estimated-time
+                                        :task="timeEntry.task_id"
+                                        @changed="
+                                            updateProjectAndTask
+                                        "></TimeTrackerProjectTaskDropdown>
+                                </div>
+                                <div
+                                    v-if="isReport && showMember && members"
+                                    class="min-w-0 truncate pl-3 pr-2 text-xs text-text-secondary @6xl:text-sm @6xl:text-text-primary @6xl:min-w-[5rem] @6xl:basis-32 @7xl:basis-40 @6xl:shrink"
+                                    :title="memberName">
+                                    {{ memberName }}
+                                </div>
+                            </div>
                         </div>
                         <div class="hidden @lg:flex items-center space-x-1 @lg:space-x-2 shrink-0">
-                            <div
-                                v-if="showMember && members"
-                                :class="['text-sm px-2', isReport ? 'w-36 truncate' : '']"
-                                :title="memberName">
+                            <div v-if="!isReport && showMember && members" class="text-sm px-2">
                                 {{ memberName }}
                             </div>
                             <div
                                 v-if="!isBreak"
                                 :class="
                                     isReport
-                                        ? 'w-28 @4xl:w-40 @6xl:w-52 min-w-0 flex justify-end'
+                                        ? 'w-24 @4xl:w-32 @6xl:w-40 min-w-0 flex justify-end'
                                         : 'contents'
                                 ">
                                 <TimeEntryRowTagDropdown

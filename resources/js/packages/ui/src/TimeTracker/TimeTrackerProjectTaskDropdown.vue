@@ -521,6 +521,12 @@ const selectedProjectName = computed(() => {
     return currentProject.value?.name;
 });
 
+const selectedProjectTitle = computed(() => {
+    return [selectedProjectName.value, currentTask.value?.name, selectedClientName.value]
+        .filter(Boolean)
+        .join(' • ');
+});
+
 const selectedProjectColor = computed(() => {
     return currentProject.value?.color || 'var(--theme-color-icon-default)';
 });
@@ -566,6 +572,7 @@ const showCreateProject = ref(false);
                 <Button
                     :variant="props.variant"
                     :size="props.size"
+                    :title="selectedProjectTitle"
                     :class="twMerge('w-full justify-start overflow-hidden', props.class)">
                     <div
                         class="w-2.5 h-2.5 rounded-full shrink-0"

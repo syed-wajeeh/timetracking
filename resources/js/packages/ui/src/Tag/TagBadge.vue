@@ -12,6 +12,8 @@ const props = withDefaults(
         color?: string;
         border?: boolean;
         showIcon?: boolean;
+        // Wrap long names onto multiple lines instead of truncating with an ellipsis
+        wrap?: boolean;
     }>(),
     {
         size: 'base',
@@ -19,6 +21,7 @@ const props = withDefaults(
         color: 'var(--theme-color-icon-default)',
         border: true,
         showIcon: true,
+        wrap: false,
     }
 );
 
@@ -30,8 +33,10 @@ const indicatorClasses = {
 
 <template>
     <Badge :name :size :tag :class="props.class" :color :border>
-        <TagIcon v-if="showIcon" :class="twMerge(indicatorClasses[size])"></TagIcon>
-        <span v-if="name" class="truncate min-w-0">
+        <TagIcon
+            v-if="showIcon"
+            :class="twMerge(indicatorClasses[size], wrap ? 'shrink-0' : '')"></TagIcon>
+        <span v-if="name" :class="wrap ? 'min-w-0 break-normal' : 'truncate min-w-0'">
             {{ name }}
         </span>
     </Badge>

@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
-import UpgradeLockedValue from '@/packages/ui/src/UpgradeLockedValue.vue';
-import { useBillableRatesLock } from '@/packages/ui/src/utils/useBillableRatesLock';
 import { formatReportingDuration } from '@/packages/ui/src/utils/time';
-import { formatCents } from '@/packages/ui/src/utils/money';
-import { getOrganizationCurrencyString } from '@/utils/money';
-import { getCurrentOrganizationId, getCurrentRole } from '@/utils/useUser';
+import { getCurrentOrganizationId } from '@/utils/useUser';
 import { useOrganizationQuery } from '@/utils/useOrganizationQuery';
 import { useAggregatedTimeEntriesQuery } from '@/utils/useAggregatedTimeEntriesQuery';
 import type { AggregatedTimeEntriesQueryParams } from '@/packages/api/src';
@@ -16,13 +12,6 @@ const props = defineProps<{
 }>();
 
 const { organization } = useOrganizationQuery(getCurrentOrganizationId()!);
-const { locked: billableRatesLocked } = useBillableRatesLock();
-
-const showBillableRate = computed(() => {
-    return !!(
-        getCurrentRole() !== 'employee' || organization?.value?.employees_can_see_billable_rates
-    );
-});
 
 const totalsQueryParams = computed<AggregatedTimeEntriesQueryParams>(() => ({
     ...props.filterParams,
@@ -34,6 +23,7 @@ const { data: totalsResponse } = useAggregatedTimeEntriesQuery(
     totalsQueryParams
 );
 
+// Hours only: the detailed report deliberately shows no amounts
 const totals = computed(() => {
     const data = totalsResponse.value?.data;
     const groups = data?.grouped_data ?? [];
@@ -48,7 +38,6 @@ const totals = computed(() => {
     }
     return {
         seconds: data?.seconds ?? 0,
-        cost: data?.cost ?? null,
         billableSeconds,
         nonBillableSeconds,
     };
@@ -83,23 +72,6 @@ function formatSeconds(seconds: number) {
             <span class="text-text-tertiary">Non-billable:</span>
             <span class="text-text-primary font-medium">
                 {{ formatSeconds(totals.nonBillableSeconds) }}
-            </span>
-        </div>
-        <div v-if="showBillableRate" class="flex items-baseline gap-2">
-            <span class="text-text-tertiary">Amount:</span>
-            <UpgradeLockedValue v-if="billableRatesLocked" />
-            <span v-else class="text-text-primary font-medium">
-                {{
-                    totals.cost
-                        ? formatCents(
-                              totals.cost,
-                              getOrganizationCurrencyString(),
-                              organization?.currency_format,
-                              organization?.currency_symbol,
-                              organization?.number_format
-                          )
-                        : '--'
-                }}
             </span>
         </div>
     </MainContainer>

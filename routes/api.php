@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\V1\MemberController;
 use App\Http\Controllers\Api\V1\OrganizationController;
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\ProjectMemberController;
+use App\Http\Controllers\Api\V1\ProjectShareLinkController;
+use App\Http\Controllers\Api\V1\Public\ProjectHoursController as PublicProjectHoursController;
 use App\Http\Controllers\Api\V1\Public\ReportController as PublicReportController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\TagController;
@@ -98,6 +100,13 @@ Route::prefix('v1')->name('v1.')->group(static function (): void {
             Route::post('/projects', [ProjectController::class, 'store'])->name('store')->middleware('check-organization-blocked');
             Route::put('/projects/{project}', [ProjectController::class, 'update'])->name('update')->middleware('check-organization-blocked');
             Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->name('destroy');
+        });
+
+        // Project share link routes (public, read-only hour log links)
+        Route::name('project-share-links.')->prefix('/organizations/{organization}')->group(static function (): void {
+            Route::get('/projects/{project}/share-links', [ProjectShareLinkController::class, 'index'])->name('index');
+            Route::post('/projects/{project}/share-links', [ProjectShareLinkController::class, 'store'])->name('store')->middleware('check-organization-blocked');
+            Route::delete('/projects/{project}/share-links/{shareLink}', [ProjectShareLinkController::class, 'destroy'])->name('destroy');
         });
 
         // Project member routes
@@ -203,6 +212,7 @@ Route::prefix('v1')->name('v1.')->group(static function (): void {
     // Public routes
     Route::name('public.')->prefix('/public')->group(static function (): void {
         Route::get('/reports', [PublicReportController::class, 'show'])->name('reports.show');
+        Route::get('/project-hours', [PublicProjectHoursController::class, 'show'])->name('project-hours.show')->middleware('throttle:60,1');
     });
 });
 

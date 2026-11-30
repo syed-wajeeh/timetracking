@@ -157,16 +157,37 @@ async function handleDeleteTimeEntry() {
                             ]">
                             <Checkbox :checked="selected" @update:checked="onSelectChange" />
                             <div v-if="indent === true" class="w-10 h-7"></div>
-                            <TimeEntryDescriptionInput
+                            <!--
+                                In reports the description cell also holds the tags on narrower
+                                containers (below the text), so tag names stay readable and the
+                                member column keeps its room. From @6xl up tags get their own column.
+                            -->
+                            <div
                                 v-if="!isBreak"
-                                :class="[
-                                    'min-w-0 mr-4 shrink',
-                                    isReport ? 'flex-1 min-w-[7rem] !mr-2' : '',
-                                ]"
-                                :multiline="isReport"
-                                :title="timeEntry.description || undefined"
-                                :model-value="timeEntry.description"
-                                @changed="updateTimeEntryDescription"></TimeEntryDescriptionInput>
+                                :class="
+                                    isReport
+                                        ? 'flex-1 min-w-[6.5rem] mr-2 flex flex-col items-start'
+                                        : 'contents'
+                                ">
+                                <TimeEntryDescriptionInput
+                                    :class="isReport ? 'min-w-0 w-full' : 'min-w-0 mr-4 shrink'"
+                                    :multiline="isReport"
+                                    :title="timeEntry.description || undefined"
+                                    :model-value="timeEntry.description"
+                                    @changed="
+                                        updateTimeEntryDescription
+                                    "></TimeEntryDescriptionInput>
+                                <div
+                                    v-if="isReport && timeEntry.tags.length > 0"
+                                    class="@6xl:hidden pl-1 max-w-full min-w-0">
+                                    <TimeEntryRowTagDropdown
+                                        :create-tag
+                                        :tags="tags"
+                                        wrap
+                                        :model-value="timeEntry.tags"
+                                        @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
+                                </div>
+                            </div>
                             <BreakLabel v-if="isBreak" class="pl-1.5 @lg:pl-3 pr-2 shrink-0" />
                             <span
                                 v-if="isBreak && timeEntry.description"
@@ -211,7 +232,7 @@ async function handleDeleteTimeEntry() {
                             </div>
                             <div
                                 v-if="isReport && showMember && members"
-                                class="min-w-[7rem] basis-36 @7xl:basis-44 shrink truncate px-2 text-sm"
+                                class="min-w-[7.5rem] basis-40 @7xl:basis-48 shrink px-2 text-sm leading-5 break-normal"
                                 :title="memberName">
                                 {{ memberName }}
                             </div>
@@ -220,35 +241,20 @@ async function handleDeleteTimeEntry() {
                             <div v-if="!isReport && showMember && members" class="text-sm px-2">
                                 {{ memberName }}
                             </div>
+                            <!-- Wide report rows: tag names wrap within their own column instead of being cut off -->
                             <div
                                 v-if="!isBreak"
                                 :class="
                                     isReport
-                                        ? 'w-16 @6xl:w-32 @7xl:w-40 min-w-0 flex justify-end'
+                                        ? 'hidden @6xl:flex w-36 @7xl:w-44 min-w-0'
                                         : 'contents'
                                 ">
-                                <div
-                                    :class="
-                                        isReport
-                                            ? 'hidden @6xl:flex min-w-0 max-w-full'
-                                            : 'contents'
-                                    ">
-                                    <TimeEntryRowTagDropdown
-                                        :create-tag
-                                        :tags="tags"
-                                        :truncate="isReport"
-                                        :model-value="timeEntry.tags"
-                                        @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
-                                </div>
-                                <!-- Narrower report rows show a tag count to leave room for the columns -->
-                                <div v-if="isReport" class="@6xl:hidden">
-                                    <TimeEntryRowTagDropdown
-                                        :create-tag
-                                        :tags="tags"
-                                        compact
-                                        :model-value="timeEntry.tags"
-                                        @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
-                                </div>
+                                <TimeEntryRowTagDropdown
+                                    :create-tag
+                                    :tags="tags"
+                                    :wrap="isReport"
+                                    :model-value="timeEntry.tags"
+                                    @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
                             </div>
                             <BillableToggleButton
                                 v-if="!isBreak"

@@ -501,6 +501,64 @@ const GoalUpdateRequest = z
     })
     .partial()
     .passthrough();
+const PublicProjectHoursResource = z
+    .object({
+        project: z
+            .object({
+                name: z.string(),
+                color: z.string(),
+                client: z.union([z.string(), z.null()]),
+            })
+            .passthrough(),
+        organization: z.string(),
+        public_until: z.union([z.string(), z.null()]),
+        number_format: NumberFormat,
+        date_format: DateFormat,
+        interval_format: IntervalFormat,
+        time_format: TimeFormat,
+        totals: z
+            .object({
+                seconds: z.number().int(),
+                billable_seconds: z.number().int(),
+                non_billable_seconds: z.number().int(),
+            })
+            .passthrough(),
+        entries: z.array(
+            z
+                .object({
+                    description: z.union([z.string(), z.null()]),
+                    task: z.union([z.string(), z.null()]),
+                    member: z.union([z.string(), z.null()]),
+                    tags: z.array(z.string()),
+                    start: z.string(),
+                    end: z.string(),
+                    seconds: z.number().int(),
+                    billable: z.boolean(),
+                })
+                .passthrough()
+        ),
+        total_entries: z.number().int().gte(0),
+    })
+    .passthrough();
+const ProjectShareLinkResource = z
+    .object({
+        id: z.string(),
+        name: z.union([z.string(), z.null()]),
+        project_id: z.string(),
+        shareable_link: z.string(),
+        public_until: z.union([z.string(), z.null()]),
+        is_expired: z.boolean(),
+        created_at: z.union([z.string(), z.null()]),
+        updated_at: z.union([z.string(), z.null()]),
+    })
+    .passthrough();
+const ProjectShareLinkStoreRequest = z
+    .object({
+        name: z.union([z.string(), z.null()]),
+        public_until: z.union([z.string(), z.null()]),
+    })
+    .partial()
+    .passthrough();
 const ReportResource = z
     .object({
         id: z.string(),
@@ -824,6 +882,9 @@ const PersonalMembershipResource = z
     .passthrough();
 
 export const schemas = {
+    PublicProjectHoursResource,
+    ProjectShareLinkResource,
+    ProjectShareLinkStoreRequest,
     ApiTokenResource,
     ApiTokenCollection,
     ApiTokenStoreRequest,
@@ -5106,6 +5167,184 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
                 status: 404,
                 description: `Not found`,
                 schema: z.object({ message: z.string() }).passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'get',
+        path: '/v1/organizations/:organization/projects/:project/share-links',
+        alias: 'getProjectShareLinks',
+        description: `Public, read-only links that show the project&#x27;s hour log (entries and hour totals, no amounts).`,
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'organization',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'project',
+                type: 'Path',
+                schema: z.string(),
+            },
+        ],
+        response: z.object({ data: z.array(ProjectShareLinkResource) }).passthrough(),
+        errors: [
+            {
+                status: 401,
+                description: `Unauthenticated`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 403,
+                description: `Authorization error`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'post',
+        path: '/v1/organizations/:organization/projects/:project/share-links',
+        alias: 'createProjectShareLink',
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'body',
+                type: 'Body',
+                schema: ProjectShareLinkStoreRequest,
+            },
+            {
+                name: 'organization',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'project',
+                type: 'Path',
+                schema: z.string(),
+            },
+        ],
+        response: z.object({ data: ProjectShareLinkResource }).passthrough(),
+        errors: [
+            {
+                status: 401,
+                description: `Unauthenticated`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 403,
+                description: `Authorization error`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 422,
+                description: `Validation error`,
+                schema: z
+                    .object({
+                        message: z.string(),
+                        errors: z.record(z.array(z.string())),
+                    })
+                    .passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'delete',
+        path: '/v1/organizations/:organization/projects/:project/share-links/:shareLink',
+        alias: 'deleteProjectShareLink',
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'organization',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'project',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'shareLink',
+                type: 'Path',
+                schema: z.string(),
+            },
+        ],
+        response: z.void(),
+        errors: [
+            {
+                status: 401,
+                description: `Unauthenticated`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 403,
+                description: `Authorization error`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'get',
+        path: '/v1/public/project-hours',
+        alias: 'getPublicProjectHours',
+        description: `This endpoint is public and does not require authentication. The share secret is passed in the
+&#x60;X-Api-Key&#x60; header. The link must exist and not be expired (&#x60;public_until&#x60; in the past).
+Only finished work entries of the shared project in the requested period are returned.`,
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'start',
+                type: 'Query',
+                schema: z.string(),
+            },
+            {
+                name: 'end',
+                type: 'Query',
+                schema: z.string(),
+            },
+            {
+                name: 'limit',
+                type: 'Query',
+                schema: z.number().int().optional(),
+            },
+            {
+                name: 'offset',
+                type: 'Query',
+                schema: z.number().int().optional(),
+            },
+        ],
+        response: z.object({ data: PublicProjectHoursResource }).passthrough(),
+        errors: [
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 422,
+                description: `Validation error`,
+                schema: z
+                    .object({
+                        message: z.string(),
+                        errors: z.record(z.array(z.string())),
+                    })
+                    .passthrough(),
             },
         ],
     },

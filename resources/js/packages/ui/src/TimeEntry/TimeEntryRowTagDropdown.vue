@@ -9,9 +9,11 @@ const props = withDefaults(
         tags: Tag[];
         createTag: (name: string) => Promise<Tag | undefined>;
         compact?: boolean;
+        truncate?: boolean;
     }>(),
     {
         compact: false,
+        truncate: false,
     }
 );
 
@@ -39,6 +41,8 @@ const displayName = computed(() => {
     }
     return timeEntryTags.value.map((tag: Tag) => tag.name).join(', ');
 });
+
+const fullTagNames = computed(() => timeEntryTags.value.map((tag: Tag) => tag.name).join(', '));
 </script>
 <template>
     <TagDropdown
@@ -51,15 +55,20 @@ const displayName = computed(() => {
         <template #trigger>
             <button
                 data-testid="time_entry_tag_dropdown"
+                :title="fullTagNames || undefined"
                 :class="[
                     'group/dropdown focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:opacity-100 transition focus:bg-card-background-separator hover:bg-card-background-separator rounded-full flex items-center justify-center',
                     compact ? '' : 'opacity-50 group-hover:opacity-100',
+                    truncate ? 'max-w-full min-w-0' : '',
                 ]">
                 <TagBadge
                     :border="false"
                     size="large"
                     :show-icon="!(compact && timeEntryTags.length > 0)"
-                    class="border-0 sm:px-1.5 text-icon-default group-focus-within/dropdown:text-text-primary whitespace-nowrap"
+                    :class="
+                        'border-0 sm:px-1.5 text-icon-default group-focus-within/dropdown:text-text-primary whitespace-nowrap' +
+                        (truncate ? ' max-w-full min-w-0' : '')
+                    "
                     :name="displayName"></TagBadge>
             </button>
         </template>

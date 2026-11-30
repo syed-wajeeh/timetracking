@@ -51,6 +51,8 @@ import { isAllowedToPerformPremiumAction } from '@/utils/billing';
 import { canCreateProjects, canViewAllTimeEntries } from '@/utils/permissions';
 import ReportingExportModal from '@/Components/Common/Reporting/ReportingExportModal.vue';
 import ReportingFilterBar from '@/Components/Common/Reporting/ReportingFilterBar.vue';
+import ReportingDetailedTotals from '@/Components/Common/Reporting/ReportingDetailedTotals.vue';
+import type { AggregatedTimeEntriesQueryParams } from '@/packages/api/src';
 import { useTimeEntriesReportQuery } from '@/utils/useTimeEntriesReportQuery';
 import { useTimeEntriesMutations } from '@/utils/useTimeEntriesMutations';
 import { useOrganizationQuery } from '@/utils/useOrganizationQuery';
@@ -136,6 +138,12 @@ async function updateTimeEntries(
 const { tags } = useTagsQuery();
 
 const filterParams = computed(() => getFilterAttributes());
+// Totals (incl. billable / non-billable split) for all entries matching the filters,
+// not just the current page.
+const totalsFilterParams = computed<AggregatedTimeEntriesQueryParams>(() => {
+    const { limit: _limit, offset: _offset, ...rest } = filterParams.value;
+    return rest as AggregatedTimeEntriesQueryParams;
+});
 const { data: timeEntryResponse } = useTimeEntriesReportQuery(filterParams);
 
 const totalPages = computed(() => {
@@ -210,6 +218,9 @@ const queryClient = useQueryClient();
 async function updateFilteredTimeEntries() {
     await queryClient.invalidateQueries({
         queryKey: ['timeEntries', 'detailed-report'],
+    });
+    await queryClient.invalidateQueries({
+        queryKey: ['aggregatedTimeEntries', 'detailed-totals'],
     });
 }
 watch(currentPage, () => {
@@ -336,6 +347,7 @@ async function downloadExport(format: ExportFormat) {
             v-model:start-date="startDate"
             v-model:end-date="endDate"
             @submit="updateFilteredTimeEntries" />
+        <ReportingDetailedTotals :filter-params="totalsFilterParams" />
         <TimeEntryMassActionRow
             :selected-time-entries="selectedTimeEntries"
             :can-create-project="canCreateProjects()"

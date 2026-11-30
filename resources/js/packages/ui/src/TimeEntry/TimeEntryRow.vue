@@ -150,12 +150,21 @@ async function handleDeleteTimeEntry() {
                 <MainContainer class="min-w-0">
                     <div class="@xl:flex py-2 min-w-0 items-center justify-between group">
                         <!-- Desktop layout -->
-                        <div class="hidden @lg:flex items-center min-w-0">
+                        <div
+                            :class="[
+                                'hidden @lg:flex items-center min-w-0',
+                                isReport ? 'flex-1 mr-2 gap-x-2' : '',
+                            ]">
                             <Checkbox :checked="selected" @update:checked="onSelectChange" />
                             <div v-if="indent === true" class="w-10 h-7"></div>
                             <TimeEntryDescriptionInput
                                 v-if="!isBreak"
-                                class="min-w-0 mr-4 shrink"
+                                :class="[
+                                    'min-w-0 mr-4 shrink',
+                                    isReport ? 'flex-1 min-w-[7rem] !mr-2' : '',
+                                ]"
+                                :multiline="isReport"
+                                :title="timeEntry.description || undefined"
                                 :model-value="timeEntry.description"
                                 @changed="updateTimeEntryDescription"></TimeEntryDescriptionInput>
                             <BreakLabel v-if="isBreak" class="pl-1.5 @lg:pl-3 pr-2 shrink-0" />
@@ -168,32 +177,79 @@ async function handleDeleteTimeEntry() {
                                 v-if="showPlacementHint"
                                 :fix-date="breakFixDate"
                                 :fix-in-calendar="fixInCalendar" />
-                            <TimeTrackerProjectTaskDropdown
-                                v-if="!isBreak"
-                                class="min-w-0 shrink"
-                                :create-project
-                                :create-client
-                                :can-create-project
-                                :clients
-                                :projects="projects"
-                                :tasks="tasks"
-                                :project="timeEntry.project_id"
-                                :currency="currency"
-                                :organization-billable-rate="organizationBillableRate"
-                                :enable-estimated-time
-                                :task="timeEntry.task_id"
-                                @changed="updateProjectAndTask"></TimeTrackerProjectTaskDropdown>
-                        </div>
-                        <div class="hidden @lg:flex items-center space-x-1 @lg:space-x-2 shrink-0">
-                            <div v-if="showMember && members" class="text-sm px-2">
+                            <!--
+                                In reports, project and member are separate columns that shrink (with an
+                                ellipsis) instead of overlapping. The project wrapper is needed because
+                                the dropdown's own root element doesn't take the width. Break entries
+                                keep an empty project cell so the member column stays aligned.
+                            -->
+                            <div
+                                v-if="isReport || !isBreak"
+                                :class="
+                                    isReport
+                                        ? 'min-w-[8rem] basis-40 @7xl:basis-56 shrink overflow-hidden'
+                                        : 'contents'
+                                ">
+                                <TimeTrackerProjectTaskDropdown
+                                    v-if="!isBreak"
+                                    :class="isReport ? 'min-w-0 w-full' : 'min-w-0 shrink'"
+                                    :client-class="isReport ? 'hidden @7xl:inline' : undefined"
+                                    :create-project
+                                    :create-client
+                                    :can-create-project
+                                    :clients
+                                    :projects="projects"
+                                    :tasks="tasks"
+                                    :project="timeEntry.project_id"
+                                    :currency="currency"
+                                    :organization-billable-rate="organizationBillableRate"
+                                    :enable-estimated-time
+                                    :task="timeEntry.task_id"
+                                    @changed="
+                                        updateProjectAndTask
+                                    "></TimeTrackerProjectTaskDropdown>
+                            </div>
+                            <div
+                                v-if="isReport && showMember && members"
+                                class="min-w-[7rem] basis-36 @7xl:basis-44 shrink truncate px-2 text-sm"
+                                :title="memberName">
                                 {{ memberName }}
                             </div>
-                            <TimeEntryRowTagDropdown
+                        </div>
+                        <div class="hidden @lg:flex items-center space-x-1 @lg:space-x-2 shrink-0">
+                            <div v-if="!isReport && showMember && members" class="text-sm px-2">
+                                {{ memberName }}
+                            </div>
+                            <div
                                 v-if="!isBreak"
-                                :create-tag
-                                :tags="tags"
-                                :model-value="timeEntry.tags"
-                                @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
+                                :class="
+                                    isReport
+                                        ? 'w-16 @6xl:w-32 @7xl:w-40 min-w-0 flex justify-end'
+                                        : 'contents'
+                                ">
+                                <div
+                                    :class="
+                                        isReport
+                                            ? 'hidden @6xl:flex min-w-0 max-w-full'
+                                            : 'contents'
+                                    ">
+                                    <TimeEntryRowTagDropdown
+                                        :create-tag
+                                        :tags="tags"
+                                        :truncate="isReport"
+                                        :model-value="timeEntry.tags"
+                                        @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
+                                </div>
+                                <!-- Narrower report rows show a tag count to leave room for the columns -->
+                                <div v-if="isReport" class="@6xl:hidden">
+                                    <TimeEntryRowTagDropdown
+                                        :create-tag
+                                        :tags="tags"
+                                        compact
+                                        :model-value="timeEntry.tags"
+                                        @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
+                                </div>
+                            </div>
                             <BillableToggleButton
                                 v-if="!isBreak"
                                 :model-value="timeEntry.billable"

@@ -31,7 +31,7 @@ const indicatorClasses = {
 <template>
     <Badge :name :size :tag :class="props.class" :color :border>
         <TagIcon v-if="showIcon" :class="twMerge(indicatorClasses[size])"></TagIcon>
-        <span v-if="name">
+        <span v-if="name" class="truncate min-w-0">
             {{ name }}
         </span>
     </Badge>

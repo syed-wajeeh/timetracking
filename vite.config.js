@@ -37,10 +37,14 @@ async function getConfig() {
         ],
         server: {
             host: true,
-            hmr: {
-                host: process.env.VITE_HOST_NAME,
-                clientPort: 80,
-            },
+            // Behind the Docker/Traefik proxy HMR goes through VITE_HOST_NAME on port 80;
+            // without it (native local setup) use Vite's default localhost HMR.
+            hmr: process.env.VITE_HOST_NAME
+                ? {
+                      host: process.env.VITE_HOST_NAME,
+                      clientPort: 80,
+                  }
+                : undefined,
         },
     });
 }

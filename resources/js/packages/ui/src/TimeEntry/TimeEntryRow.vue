@@ -161,7 +161,7 @@ async function handleDeleteTimeEntry() {
                                 v-if="!isBreak"
                                 :class="[
                                     'min-w-0 mr-4 shrink',
-                                    isReport ? 'flex-1 min-w-[6rem] !mr-2' : '',
+                                    isReport ? 'flex-1 min-w-[7rem] !mr-2' : '',
                                 ]"
                                 :multiline="isReport"
                                 :title="timeEntry.description || undefined"
@@ -178,48 +178,42 @@ async function handleDeleteTimeEntry() {
                                 :fix-date="breakFixDate"
                                 :fix-in-calendar="fixInCalendar" />
                             <!--
-                                In reports, project and member are columns that shrink (with an ellipsis)
-                                instead of overlapping. On narrower containers they stack in one column
-                                (member under project) so both stay readable; from @4xl up they become
-                                separate columns. The project wrapper is needed because the dropdown's
-                                own root element doesn't take the width.
+                                In reports, project and member are separate columns that shrink (with an
+                                ellipsis) instead of overlapping. The project wrapper is needed because
+                                the dropdown's own root element doesn't take the width. Break entries
+                                keep an empty project cell so the member column stays aligned.
                             -->
                             <div
+                                v-if="isReport || !isBreak"
                                 :class="
                                     isReport
-                                        ? 'min-w-[8rem] basis-48 shrink flex flex-col items-stretch @6xl:contents'
+                                        ? 'min-w-[8rem] basis-40 @7xl:basis-56 shrink overflow-hidden'
                                         : 'contents'
                                 ">
-                                <div
+                                <TimeTrackerProjectTaskDropdown
                                     v-if="!isBreak"
-                                    :class="
-                                        isReport
-                                            ? 'min-w-0 overflow-hidden @6xl:min-w-[6rem] @6xl:basis-44 @7xl:basis-56 @6xl:shrink'
-                                            : 'contents'
-                                    ">
-                                    <TimeTrackerProjectTaskDropdown
-                                        :class="isReport ? 'min-w-0 w-full' : 'min-w-0 shrink'"
-                                        :create-project
-                                        :create-client
-                                        :can-create-project
-                                        :clients
-                                        :projects="projects"
-                                        :tasks="tasks"
-                                        :project="timeEntry.project_id"
-                                        :currency="currency"
-                                        :organization-billable-rate="organizationBillableRate"
-                                        :enable-estimated-time
-                                        :task="timeEntry.task_id"
-                                        @changed="
-                                            updateProjectAndTask
-                                        "></TimeTrackerProjectTaskDropdown>
-                                </div>
-                                <div
-                                    v-if="isReport && showMember && members"
-                                    class="min-w-0 truncate pl-3 pr-2 text-xs text-text-secondary @6xl:text-sm @6xl:text-text-primary @6xl:min-w-[5rem] @6xl:basis-32 @7xl:basis-40 @6xl:shrink"
-                                    :title="memberName">
-                                    {{ memberName }}
-                                </div>
+                                    :class="isReport ? 'min-w-0 w-full' : 'min-w-0 shrink'"
+                                    :client-class="isReport ? 'hidden @7xl:inline' : undefined"
+                                    :create-project
+                                    :create-client
+                                    :can-create-project
+                                    :clients
+                                    :projects="projects"
+                                    :tasks="tasks"
+                                    :project="timeEntry.project_id"
+                                    :currency="currency"
+                                    :organization-billable-rate="organizationBillableRate"
+                                    :enable-estimated-time
+                                    :task="timeEntry.task_id"
+                                    @changed="
+                                        updateProjectAndTask
+                                    "></TimeTrackerProjectTaskDropdown>
+                            </div>
+                            <div
+                                v-if="isReport && showMember && members"
+                                class="min-w-[7rem] basis-36 @7xl:basis-44 shrink truncate px-2 text-sm"
+                                :title="memberName">
+                                {{ memberName }}
                             </div>
                         </div>
                         <div class="hidden @lg:flex items-center space-x-1 @lg:space-x-2 shrink-0">
@@ -230,15 +224,31 @@ async function handleDeleteTimeEntry() {
                                 v-if="!isBreak"
                                 :class="
                                     isReport
-                                        ? 'w-24 @4xl:w-32 @6xl:w-40 min-w-0 flex justify-end'
+                                        ? 'w-16 @6xl:w-32 @7xl:w-40 min-w-0 flex justify-end'
                                         : 'contents'
                                 ">
-                                <TimeEntryRowTagDropdown
-                                    :create-tag
-                                    :tags="tags"
-                                    :truncate="isReport"
-                                    :model-value="timeEntry.tags"
-                                    @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
+                                <div
+                                    :class="
+                                        isReport
+                                            ? 'hidden @6xl:flex min-w-0 max-w-full'
+                                            : 'contents'
+                                    ">
+                                    <TimeEntryRowTagDropdown
+                                        :create-tag
+                                        :tags="tags"
+                                        :truncate="isReport"
+                                        :model-value="timeEntry.tags"
+                                        @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
+                                </div>
+                                <!-- Narrower report rows show a tag count to leave room for the columns -->
+                                <div v-if="isReport" class="@6xl:hidden">
+                                    <TimeEntryRowTagDropdown
+                                        :create-tag
+                                        :tags="tags"
+                                        compact
+                                        :model-value="timeEntry.tags"
+                                        @changed="updateTimeEntryTags"></TimeEntryRowTagDropdown>
+                                </div>
                             </div>
                             <BillableToggleButton
                                 v-if="!isBreak"

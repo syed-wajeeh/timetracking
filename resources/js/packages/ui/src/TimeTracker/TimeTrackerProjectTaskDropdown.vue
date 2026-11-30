@@ -66,6 +66,8 @@ const props = withDefaults(
         variant?: 'input' | 'ghost' | 'outline';
         align?: 'center' | 'end' | 'start';
         size?: 'default' | 'xs' | 'sm' | 'lg' | 'icon';
+        // Extra classes for the client name in the trigger (e.g. to hide it on narrow layouts)
+        clientClass?: string;
     }>(),
     {
         emptyPlaceholder: 'No Project',
@@ -585,9 +587,22 @@ const showCreateProject = ref(false);
                         <span class="truncate shrink-[100]">{{ currentTask.name }}</span>
                     </template>
                     <template v-if="selectedClientName">
-                        <span class="dark:text-text-tertiary text-text-quaternary shrink-0">•</span>
                         <span
-                            class="truncate shrink-[200] dark:text-text-tertiary text-text-quaternary"
+                            :class="
+                                twMerge(
+                                    'dark:text-text-tertiary text-text-quaternary shrink-0',
+                                    props.clientClass
+                                )
+                            "
+                            >•</span
+                        >
+                        <span
+                            :class="
+                                twMerge(
+                                    'truncate shrink-[200] dark:text-text-tertiary text-text-quaternary',
+                                    props.clientClass
+                                )
+                            "
                             >{{ selectedClientName }}</span
                         >
                     </template>

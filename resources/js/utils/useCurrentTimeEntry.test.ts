@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TimeEntry } from '@/packages/api/src';
 import { getLastWorkTimeEntry } from './useCurrentTimeEntry';
 
@@ -35,5 +35,60 @@ describe('getLastWorkTimeEntry', () => {
         expect(getLastWorkTimeEntry(entries, dayjs.utc('2026-07-14T13:00:00Z'))?.id).toBe(
             'last-work'
         );
+    });
+});
+
+describe('useCurrentTimeEntryStore stop race', () => {
+    it('stays stopped when a description update and a stop overlap', async () => {
+        vi.resetModules();
+        const runningEntry = {
+            ...timeEntry('entry-1', '2026-07-14T10:00:00Z', 'work'),
+            description: 'Writing docs',
+        };
+        let releaseUpdate: () => void = () => undefined;
+        const calls: string[] = [];
+        const updateTimeEntry = vi.fn((body: { end?: string | null }) => {
+            if (body.end === null) {
+                calls.push('update');
+                // The description update is slow, so its response would arrive after the stop
+                return new Promise((resolve) => {
+                    releaseUpdate = () => resolve({ data: { ...runningEntry } });
+                });
+            }
+            calls.push('stop');
+            return Promise.resolve({ data: { ...runningEntry, end: body.end } });
+        });
+        vi.doMock('@/packages/api/src', () => ({ api: { updateTimeEntry } }));
+        vi.doMock('@/utils/useUser', () => ({
+            getCurrentOrganizationId: () => 'organization-1',
+            getCurrentMembershipId: () => 'member-1',
+            getCurrentUserId: () => 'user-1',
+        }));
+        vi.doMock('@/utils/notification', () => ({
+            useNotificationsStore: () => ({
+                handleApiRequestNotifications: <T>(request: () => Promise<T>) => request(),
+            }),
+        }));
+        vi.doMock('@tanstack/vue-query', () => ({
+            useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+        }));
+        const { createPinia, setActivePinia } = await import('pinia');
+        setActivePinia(createPinia());
+        const { useCurrentTimeEntryStore } = await import('./useCurrentTimeEntry');
+        const store = useCurrentTimeEntryStore();
+        store.currentTimeEntry = { ...runningEntry };
+
+        // Blur of the description input fires the update, then the click fires the stop
+        const update = store.updateTimer();
+        const stop = store.setActiveState(false);
+        await Promise.resolve();
+        releaseUpdate();
+        await Promise.all([update, stop]);
+
+        expect(calls).toEqual(['update', 'stop']);
+        expect(store.isActive).toBe(false);
+        expect(store.currentTimeEntry.id).toBe('');
+        expect(store.currentTimeEntry.description).toBe('');
+        store.stopLiveTimer();
     });
 });

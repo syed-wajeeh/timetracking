@@ -79,7 +79,21 @@ export const useCurrentTimeEntryStore = defineStore('currentTimeEntry', () => {
     function stopLiveTimer() {
         if (interval.value !== null) {
             clearInterval(interval.value);
+            interval.value = null;
         }
+    }
+
+    /**
+     * Start, stop and update requests for the running entry are sent one at a time.
+     * Without this, a description update fired on blur and a stop fired by the click that
+     * caused the blur race each other, and a late "still running" response from the update
+     * puts the stopped timer (and its description) back into the tracker.
+     */
+    let pendingTimerRequest: Promise<unknown> = Promise.resolve();
+    function enqueueTimerRequest<T>(request: () => Promise<T>): Promise<T> {
+        const run = pendingTimerRequest.then(request, request);
+        pendingTimerRequest = run.catch(() => undefined);
+        return run;
     }
 
     async function fetchCurrentTimeEntry() {
@@ -149,6 +163,11 @@ export const useCurrentTimeEntryStore = defineStore('currentTimeEntry', () => {
         const user = getCurrentUserId();
         const organization = getCurrentOrganizationId();
         if (organization) {
+            if (currentTimeEntry.value.id === '') {
+                // Nothing was started on the server (e.g. the start request failed)
+                $reset();
+                return;
+            }
             const currentDateTime = endTime ?? dayjs().utc().format();
             await handleApiRequestNotifications(
                 () =>
@@ -173,7 +192,11 @@ export const useCurrentTimeEntryStore = defineStore('currentTimeEntry', () => {
         }
     }
 
-    async function startBreak() {
+    function startBreak() {
+        return enqueueTimerRequest(startBreakNow);
+    }
+
+    async function startBreakNow() {
         const organization = getCurrentOrganizationId();
         const membership = getCurrentMembershipId();
         if (!organization || !membership) {
@@ -208,7 +231,11 @@ export const useCurrentTimeEntryStore = defineStore('currentTimeEntry', () => {
         queryClient.invalidateQueries({ queryKey: ['goals'] });
     }
 
-    async function resumeWorkAfterBreak(context: ResumeTimeEntryContext) {
+    function resumeWorkAfterBreak(context: ResumeTimeEntryContext) {
+        return enqueueTimerRequest(() => resumeWorkAfterBreakNow(context));
+    }
+
+    async function resumeWorkAfterBreakNow(context: ResumeTimeEntryContext) {
         if (isActive.value && currentTimeEntry.value.type === 'break') {
             stopLiveTimer();
             await stopTimer();
@@ -227,10 +254,19 @@ export const useCurrentTimeEntryStore = defineStore('currentTimeEntry', () => {
         queryClient.invalidateQueries({ queryKey: ['goals'] });
     }
 
-    async function updateTimer() {
+    function updateTimer() {
+        return enqueueTimerRequest(updateTimerNow);
+    }
+
+    async function updateTimerNow() {
         const user = getCurrentUserId();
         const organization = getCurrentOrganizationId();
         if (organization) {
+            const timeEntryId = currentTimeEntry.value.id;
+            if (timeEntryId === '') {
+                // The entry was stopped or discarded while this update was waiting
+                return;
+            }
             const response = await handleApiRequestNotifications(
                 () =>
                     api.updateTimeEntry(
@@ -247,13 +283,14 @@ export const useCurrentTimeEntryStore = defineStore('currentTimeEntry', () => {
                         {
                             params: {
                                 organization: organization,
-                                timeEntry: currentTimeEntry.value.id,
+                                timeEntry: timeEntryId,
                             },
                         }
                     ),
                 'Time entry updated!'
             );
-            if (response?.data) {
+            // Ignore the response if the tracker has moved on to another (or no) entry meanwhile
+            if (response?.data && currentTimeEntry.value.id === timeEntryId) {
                 if (response.data.end === null) {
                     currentTimeEntry.value = response.data;
                 } else {
@@ -299,10 +336,18 @@ export const useCurrentTimeEntryStore = defineStore('currentTimeEntry', () => {
     async function setActiveState(newState: boolean) {
         if (newState) {
             startLiveTimer();
-            await startTimer();
+            await enqueueTimerRequest(startTimer);
         } else {
             stopLiveTimer();
-            await stopTimer();
+            try {
+                await enqueueTimerRequest(() => stopTimer());
+            } catch (error) {
+                // The stop failed, so the entry is still running: keep the clock ticking
+                if (isActive.value) {
+                    startLiveTimer();
+                }
+                throw error;
+            }
         }
         queryClient.invalidateQueries({ queryKey: ['timeEntries'] });
         queryClient.invalidateQueries({ queryKey: ['goals'] });
